@@ -31,6 +31,14 @@ changes are all small; most code compiles against 3.0 unchanged.
   - `RoaringBitmap`: in-place `UnionWith` / `IntersectWith` / `ExceptWith` / `SymmetricExceptWith` (unchanged
     containers are kept, not copied), `IntersectionCount` / `UnionCount` / `Overlaps` / `IsSubsetOf` without building
     the result, `RemoveRange`, and `RoaringBitmap.Union(...)` of many bitmaps at once.
+- **Graphs** (new namespace `Bojalib.Graphs`)
+  - `ShortestPaths`: breadth-first search, Dijkstra (any `INumber` weight), Dial's algorithm for small integer
+    weights, and A* (`TryFindPath`, with or without a heuristic). All accept several sources, optionally with
+    different start distances, write distances and predecessors into caller-provided spans, and are allocation-free;
+    `PathTo` rebuilds a path.
+  - The graphs are your own: `IGraph` / `IWeightedGraph<TWeight>` list a node's neighbors on demand and may be
+    `ref struct`s holding spans. `GridGraph` (4- or 8-connected, with `Distance` and an A* heuristic) and
+    `AdjacencyGraph<TWeight>` (compact edge-list graph) are included.
 - **Text** (new namespace `Bojalib.Text`)
   - `AhoCorasick<TValue>`: compiled multi-pattern matcher reporting every (overlapping) match with its pattern and
     value, allocation-free (#4).

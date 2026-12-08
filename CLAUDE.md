@@ -7,8 +7,8 @@ See `README.md` for the API, `CONTRIBUTING.md` for layout and conventions, `CHAN
 
 - 2.0.0 is released (tag `v2.0.0`, on nuget.org). Check `git tag` / nuget.org rather than trusting this file: a
   fresh clone may not have fetched the tags.
-- 3.0.0 is being prepared in PR #11; it is not tagged yet. Its breaking changes are listed in `CHANGELOG.md`
-  ("Migrating from 2.x") and in `src/Bojalib/CompatibilitySuppressions.xml`. Package validation runs against 2.0.0,
+- 3.0.0 was merged in PR #11 but is not tagged yet; the graph module (`Bojalib.Graphs`) was added on top of it.
+  Its breaking changes are listed in `CHANGELOG.md` ("Migrating from 2.x") and in `src/Bojalib/CompatibilitySuppressions.xml`. Package validation runs against 2.0.0,
   so any break not in that file fails `dotnet pack`. After 3.0.0 ships, set `PackageValidationBaselineVersion` to
   3.0.0 and delete the suppression file; from then on, 3.x must stay compatible.
 - In 3.0.0, from issues #4, #5, #7, #8, #9: `AhoCorasick` (new `Bojalib.Text` namespace), `RangeSet`,
@@ -72,6 +72,10 @@ DOTNET_EnableHWIntrinsic=0 dotnet test --project tests/Bojalib.Tests -c Release
 - `AhoCorasick` costs ~3.5 ns per text char regardless of pattern count; the DFA is latency-bound (one dependent
   table load per char). Vectorized `IndexOf` per pattern beats it below roughly 10–100 patterns.
 - `Trie` uses 3–5× the memory of `Dictionary<string, T>` for the same keys (1M keys: 160–180 MB vs 37 MB).
+- `ShortestPaths.Dijkstra` is within ~5% of a `PriorityQueue` Dijkstra over the same `IWeightedGraph`; the per-edge
+  validation once cost 10% and is now a single `!(next >= distance)` branch, with neighbor ids checked by the
+  bounds check of `distances` sliced to `NodeCount`. `Dial` beats both by 1.5× on large maps only because its
+  ring is a power of two (a `%` per bucket move made it 2× *slower*). Numbers are in the README.
 - With `--coverlet`, the test suite takes ~3 minutes instead of ~30 s; most of that is the existing `ParallelSort`
   and sorting tests under instrumentation.
 
