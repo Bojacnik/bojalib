@@ -45,10 +45,8 @@ public class GraphBenchmarks
                 continue;
             }
 
-            int count = _grid.GetNeighbors(node, neighbors);
-            for (int i = 0; i < count; i++)
+            foreach (int to in _grid.GetNeighbors(node, neighbors))
             {
-                int to = neighbors[i];
                 int cost = _cost[to];
                 if (cost >= 0 && distance + cost < distances[to])
                 {
@@ -80,10 +78,8 @@ public class GraphBenchmarks
                 continue;
             }
 
-            int count = graph.GetEdges(node, edges);
-            for (int i = 0; i < count; i++)
+            foreach ((int to, int cost) in graph.GetEdges(node, edges))
             {
-                (int to, int cost) = edges[i];
                 if (distance + cost < distances[to])
                 {
                     distances[to] = distance + cost;
@@ -133,14 +129,11 @@ public class GraphBenchmarks
 
         public int MaxDegree => 8;
 
-        public int GetEdges(int node, Span<Edge<int>> edges)
+        public ReadOnlySpan<Edge<int>> GetEdges(int node, Span<Edge<int>> edges)
         {
-            Span<int> neighbors = stackalloc int[8];
-            int count = _grid.GetNeighbors(node, neighbors);
             int written = 0;
-            for (int i = 0; i < count; i++)
+            foreach (int to in _grid.GetNeighbors(node, stackalloc int[8]))
             {
-                int to = neighbors[i];
                 int cost = _cost[to];
                 if (cost >= 0)
                 {
@@ -148,7 +141,7 @@ public class GraphBenchmarks
                 }
             }
 
-            return written;
+            return edges[..written];
         }
     }
 }

@@ -35,10 +35,9 @@ public class GraphTypesTests
                         }
                     }
 
-                    int count = grid.GetNeighbors(node, buffer);
-                    buffer[..count].ToArray().Should().BeEquivalentTo(expected);
-                    grid.GetEdges(node, edges).Should().Be(count);
-                    edges[..count].ToArray().Should().OnlyContain(e => e.Weight == 1 && expected.Contains(e.Target));
+                    grid.GetNeighbors(node, buffer).ToArray().Should().BeEquivalentTo(expected);
+                    grid.GetEdges(node, edges).ToArray().Should().HaveCount(expected.Count)
+                        .And.OnlyContain(e => e.Weight == 1 && expected.Contains(e.Target));
                     foreach (int other in expected)
                     {
                         grid.Distance(node, other).Should().Be(1);
@@ -100,11 +99,9 @@ public class GraphTypesTests
         graph.EdgesFrom(2).ToArray().Should().Equal(new Edge<string>(0, "a"), new Edge<string>(3, "c"));
 
         Span<int> neighbors = stackalloc int[2];
-        graph.GetNeighbors(2, neighbors).Should().Be(2);
-        neighbors.ToArray().Should().Equal(0, 3);
+        graph.GetNeighbors(2, neighbors).ToArray().Should().Equal(0, 3);
         var edges = new Edge<string>[2];
-        graph.GetEdges(0, edges).Should().Be(2);
-        edges[1].Should().Be(new Edge<string>(0, "d"));
+        graph.GetEdges(0, edges).ToArray().Should().Equal(new Edge<string>(1, "b"), new Edge<string>(0, "d"));
     }
 
     [Test]

@@ -87,22 +87,20 @@ public sealed class AdjacencyGraph<TWeight> : IWeightedGraph<TWeight>, IGraph
     }
 
     /// <inheritdoc/>
-    public int GetEdges(int node, Span<Edge<TWeight>> edges)
-    {
-        ReadOnlySpan<Edge<TWeight>> from = EdgesFrom(node);
-        from.CopyTo(edges);
-        return from.Length;
-    }
+    /// <remarks>Returns the stored edges (<see cref="EdgesFrom"/>) without copying them into
+    /// <paramref name="buffer"/>.</remarks>
+    public ReadOnlySpan<Edge<TWeight>> GetEdges(int node, Span<Edge<TWeight>> buffer) => EdgesFrom(node);
 
     /// <inheritdoc/>
-    public int GetNeighbors(int node, Span<int> neighbors)
+    public ReadOnlySpan<int> GetNeighbors(int node, Span<int> buffer)
     {
         ReadOnlySpan<Edge<TWeight>> from = EdgesFrom(node);
+        Span<int> neighbors = buffer[..from.Length];
         for (int i = 0; i < from.Length; i++)
         {
             neighbors[i] = from[i].Target;
         }
 
-        return from.Length;
+        return neighbors;
     }
 }

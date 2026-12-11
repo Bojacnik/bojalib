@@ -76,6 +76,10 @@ DOTNET_EnableHWIntrinsic=0 dotnet test --project tests/Bojalib.Tests -c Release
   validation once cost 10% and is now a single `!(next >= distance)` branch, with neighbor ids checked by the
   bounds check of `distances` sliced to `NodeCount`. `Dial` beats both by 1.5× on large maps only because its
   ring is a power of two (a `%` per bucket move made it 2× *slower*). Numbers are in the README.
+- `GetNeighbors` / `GetEdges` return a span (the buffer or the graph's own storage) rather than a count: it let
+  `AdjacencyGraph` skip a copy per node, 6–15% faster on stored graphs, no change on grids. BenchmarkDotNet reports
+  ±1% within a run, but repeated runs on this machine differ by up to 8% even for unchanged code: compare
+  variants over several alternating runs, not one each.
 - With `--coverlet`, the test suite takes ~3 minutes instead of ~30 s; most of that is the existing `ParallelSort`
   and sorting tests under instrumentation.
 

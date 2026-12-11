@@ -37,8 +37,9 @@ changes are all small; most code compiles against 3.0 unchanged.
     different start distances, write distances and predecessors into caller-provided spans, and are allocation-free;
     `PathTo` rebuilds a path.
   - The graphs are your own: `IGraph` / `IWeightedGraph<TWeight>` list a node's neighbors on demand and may be
-    `ref struct`s holding spans. `GridGraph` (4- or 8-connected, with `Distance` and an A* heuristic) and
-    `AdjacencyGraph<TWeight>` (compact edge-list graph) are included.
+    `ref struct`s holding spans. `GetNeighbors` / `GetEdges` return a span: either the buffer they were given or the
+    graph's own storage, so a stored graph is read without copying. `GridGraph` (4- or 8-connected, with `Distance`
+    and an A* heuristic) and `AdjacencyGraph<TWeight>` (compact edge-list graph) are included.
 - **Text** (new namespace `Bojalib.Text`)
   - `AhoCorasick<TValue>`: compiled multi-pattern matcher reporting every (overlapping) match with its pattern and
     value, allocation-free (#4).

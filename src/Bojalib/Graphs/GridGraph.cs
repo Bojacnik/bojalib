@@ -103,8 +103,9 @@ public readonly struct GridGraph : IGraph, IWeightedGraph<int>, IEquatable<GridG
     }
 
     /// <inheritdoc/>
-    public int GetNeighbors(int node, Span<int> neighbors)
+    public ReadOnlySpan<int> GetNeighbors(int node, Span<int> buffer)
     {
+        Span<int> neighbors = buffer;
         (int x, int y) = PositionOf(node);
         int width = Width;
         bool left = x > 0, right = x < width - 1, up = y > 0, down = y < Height - 1;
@@ -152,20 +153,19 @@ public readonly struct GridGraph : IGraph, IWeightedGraph<int>, IEquatable<GridG
             }
         }
 
-        return count;
+        return neighbors[..count];
     }
 
     /// <inheritdoc/>
-    public int GetEdges(int node, Span<Edge<int>> edges)
+    public ReadOnlySpan<Edge<int>> GetEdges(int node, Span<Edge<int>> buffer)
     {
-        Span<int> neighbors = stackalloc int[8];
-        int count = GetNeighbors(node, neighbors);
-        for (int i = 0; i < count; i++)
+        ReadOnlySpan<int> neighbors = GetNeighbors(node, stackalloc int[8]);
+        for (int i = 0; i < neighbors.Length; i++)
         {
-            edges[i] = new Edge<int>(neighbors[i], 1);
+            buffer[i] = new Edge<int>(neighbors[i], 1);
         }
 
-        return count;
+        return buffer[..neighbors.Length];
     }
 
     /// <inheritdoc/>

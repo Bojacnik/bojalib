@@ -14,15 +14,16 @@ public interface IGraph
     /// <summary>Gets the number of nodes.</summary>
     int NodeCount { get; }
 
-    /// <summary>Gets an upper bound on the number of neighbors of any node: the length of the buffer passed to
-    /// <see cref="GetNeighbors"/>.</summary>
+    /// <summary>Gets the length of the buffer passed to <see cref="GetNeighbors"/>: an upper bound on the number of
+    /// neighbors the graph writes into it.</summary>
     int MaxDegree { get; }
 
-    /// <summary>Writes the nodes reachable from <paramref name="node"/> in one step.</summary>
+    /// <summary>Gets the nodes reachable from <paramref name="node"/> in one step.</summary>
     /// <param name="node">A node in [0, <see cref="NodeCount"/>).</param>
-    /// <param name="neighbors">A buffer of <see cref="MaxDegree"/> elements.</param>
-    /// <returns>How many neighbors were written to the start of <paramref name="neighbors"/>.</returns>
-    int GetNeighbors(int node, Span<int> neighbors);
+    /// <param name="buffer">A buffer of <see cref="MaxDegree"/> elements that the graph may fill.</param>
+    /// <returns>The neighbors: either the start of <paramref name="buffer"/> or the graph's own storage (which saves
+    /// a copy when the graph already holds them). The caller reads it before asking for another node.</returns>
+    ReadOnlySpan<int> GetNeighbors(int node, Span<int> buffer);
 }
 
 /// <summary>
@@ -36,15 +37,17 @@ public interface IWeightedGraph<TWeight>
     /// <summary>Gets the number of nodes.</summary>
     int NodeCount { get; }
 
-    /// <summary>Gets an upper bound on the number of edges leaving any node: the length of the buffer passed to
-    /// <see cref="GetEdges"/>.</summary>
+    /// <summary>Gets the length of the buffer passed to <see cref="GetEdges"/>: an upper bound on the number of edges
+    /// the graph writes into it.</summary>
     int MaxDegree { get; }
 
-    /// <summary>Writes the edges leaving <paramref name="node"/>.</summary>
+    /// <summary>Gets the edges leaving <paramref name="node"/>.</summary>
     /// <param name="node">A node in [0, <see cref="NodeCount"/>).</param>
-    /// <param name="edges">A buffer of <see cref="MaxDegree"/> elements.</param>
-    /// <returns>How many edges were written to the start of <paramref name="edges"/>.</returns>
-    int GetEdges(int node, Span<Edge<TWeight>> edges);
+    /// <param name="buffer">A buffer of <see cref="MaxDegree"/> elements that the graph may fill.</param>
+    /// <returns>The edges: either the start of <paramref name="buffer"/> or the graph's own storage (which saves a
+    /// copy when the graph already holds them, as <see cref="AdjacencyGraph{TWeight}"/> does). The caller reads it
+    /// before asking for another node.</returns>
+    ReadOnlySpan<Edge<TWeight>> GetEdges(int node, Span<Edge<TWeight>> buffer);
 }
 
 /// <summary>An edge to <paramref name="Target"/> that costs <paramref name="Weight"/> to cross.</summary>

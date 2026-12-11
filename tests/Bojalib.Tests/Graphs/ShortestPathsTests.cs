@@ -358,13 +358,18 @@ public class ShortestPathsTests
     public void Searches_MisbehavingGraph_Throw()
     {
         int[] distances = new int[2];
-        foreach (var graph in new[] { new BadGraph(MaxDegree: -1), new BadGraph(Count: 3) })
-        {
-            FluentActions.Invoking(() => ShortestPaths.BreadthFirst(graph, [0], distances)).Should().Throw<ArgumentException>().WithParameterName("graph");
-            FluentActions.Invoking(() => ShortestPaths.Dijkstra(graph, [0], distances)).Should().Throw<ArgumentException>().WithParameterName("graph");
-            FluentActions.Invoking(() => ShortestPaths.Dial(graph, 1, [0], distances)).Should().Throw<ArgumentException>().WithParameterName("graph");
-            FluentActions.Invoking(() => ShortestPaths.TryFindPath(graph, 0, 1, out _, out int _)).Should().Throw<ArgumentException>().WithParameterName("graph");
-        }
+        var negative = new BadGraph(MaxDegree: -1);
+        FluentActions.Invoking(() => ShortestPaths.BreadthFirst(negative, [0], distances)).Should().Throw<ArgumentException>().WithParameterName("graph");
+        FluentActions.Invoking(() => ShortestPaths.Dijkstra(negative, [0], distances)).Should().Throw<ArgumentException>().WithParameterName("graph");
+        FluentActions.Invoking(() => ShortestPaths.Dial(negative, 1, [0], distances)).Should().Throw<ArgumentException>().WithParameterName("graph");
+        FluentActions.Invoking(() => ShortestPaths.TryFindPath(negative, 0, 1, out _, out int _)).Should().Throw<ArgumentException>().WithParameterName("graph");
+
+        // MaxDegree only sizes the buffer: a graph may return more neighbors from its own storage.
+        var many = new BadGraph(Count: 3);
+        ShortestPaths.BreadthFirst(many, [0], distances).Should().Be(2);
+        distances[1].Should().Be(1);
+        ShortestPaths.Dijkstra(many, [0], distances).Should().Be(2);
+        distances[1].Should().Be(1);
 
         // A neighbor outside the graph is caught even when the distances span is longer than NodeCount.
         int[] longer = new int[5];
@@ -396,26 +401,23 @@ public class ShortestPathsTests
 
         public int MaxDegree => _grid.MaxDegree;
 
-        public int GetEdges(int node, Span<Edge<int>> edges)
+        public ReadOnlySpan<Edge<int>> GetEdges(int node, Span<Edge<int>> edges)
         {
             if (_cost[node] < 0)
             {
-                return 0;
+                return [];
             }
 
-            Span<int> neighbors = stackalloc int[8];
-            int count = _grid.GetNeighbors(node, neighbors);
             int written = 0;
-            for (int i = 0; i < count; i++)
+            foreach (int to in _grid.GetNeighbors(node, stackalloc int[8]))
             {
-                int to = neighbors[i];
                 if (_cost[to] >= 0)
                 {
                     edges[written++] = new Edge<int>(to, _cost[to]);
                 }
             }
 
-            return written;
+            return edges[..written];
         }
     }
 
@@ -423,24 +425,16 @@ public class ShortestPathsTests
     {
         public int NodeCount => 2;
 
-        public int GetNeighbors(int node, Span<int> neighbors)
+        // Count neighbors, all equal to Target: in the buffer when they fit, else in the graph's own array.
+        public ReadOnlySpan<int> GetNeighbors(int node, Span<int> buffer) => Fill(buffer, Target);
+
+        public ReadOnlySpan<Edge<int>> GetEdges(int node, Span<Edge<int>> buffer) => Fill(buffer, new Edge<int>(Target, 1));
+
+        private ReadOnlySpan<T> Fill<T>(Span<T> buffer, T value)
         {
-            if (Count <= neighbors.Length && Count > 0)
-            {
-                neighbors[0] = Target;
-            }
-
-            return Count;
-        }
-
-        public int GetEdges(int node, Span<Edge<int>> edges)
-        {
-            if (Count <= edges.Length && Count > 0)
-            {
-                edges[0] = new Edge<int>(Target, 1);
-            }
-
-            return Count;
+            Span<T> result = Count <= buffer.Length ? buffer[..Count] : new T[Count];
+            result.Fill(value);
+            return result;
         }
     }
 }

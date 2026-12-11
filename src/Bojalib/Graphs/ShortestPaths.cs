@@ -44,7 +44,7 @@ public static class ShortestPaths
     /// <param name="distances">Receives the distance of each node; at least <c>NodeCount</c> long.</param>
     /// <param name="predecessors">Optionally receives each node's predecessor; empty or at least <c>NodeCount</c> long.</param>
     /// <returns>The number of nodes reached, sources included.</returns>
-    /// <exception cref="ArgumentException">A span is too short, or the graph reported an invalid degree.</exception>
+    /// <exception cref="ArgumentException">A span is too short, or the graph reported a negative <c>MaxDegree</c>.</exception>
     /// <exception cref="IndexOutOfRangeException">The graph returned a neighbor outside [0, NodeCount).</exception>
     /// <exception cref="ArgumentOutOfRangeException">A source is outside [0, NodeCount).</exception>
     public static int BreadthFirst<TGraph>(TGraph graph, ReadOnlySpan<int> sources, Span<int> distances, Span<int> predecessors = default)
@@ -80,10 +80,8 @@ public static class ShortestPaths
             {
                 int node = queue[head];
                 int next = distances[node] + 1;
-                int count = CheckCount(graph.GetNeighbors(node, neighbors), maxDegree);
-                for (int i = 0; i < count; i++)
+                foreach (int target in graph.GetNeighbors(node, neighbors))
                 {
-                    int target = neighbors[i];
                     if (distances[target] == int.MaxValue)
                     {
                         distances[target] = next;
@@ -117,8 +115,8 @@ public static class ShortestPaths
     /// <param name="distances">Receives the distance of each node; at least <c>NodeCount</c> long.</param>
     /// <param name="predecessors">Optionally receives each node's predecessor; empty or at least <c>NodeCount</c> long.</param>
     /// <returns>The number of nodes reached, sources included.</returns>
-    /// <exception cref="ArgumentException">A span is too short, or the graph reported a negative or NaN weight or an
-    /// invalid degree.</exception>
+    /// <exception cref="ArgumentException">A span is too short, or the graph reported a negative or NaN weight or a
+    /// negative <c>MaxDegree</c>.</exception>
     /// <exception cref="IndexOutOfRangeException">The graph returned a neighbor outside [0, NodeCount).</exception>
     /// <exception cref="ArgumentOutOfRangeException">A source is outside [0, NodeCount).</exception>
     /// <exception cref="OverflowException">A path length overflowed <typeparamref name="TWeight"/>.</exception>
@@ -140,7 +138,7 @@ public static class ShortestPaths
     /// <param name="predecessors">Optionally receives each node's predecessor; empty or at least <c>NodeCount</c> long.</param>
     /// <returns>The number of nodes reached, sources included.</returns>
     /// <exception cref="ArgumentException">A span is too short, a start distance is negative or NaN, or the graph
-    /// reported a negative or NaN weight or an invalid degree.</exception>
+    /// reported a negative or NaN weight or a negative <c>MaxDegree</c>.</exception>
     /// <exception cref="IndexOutOfRangeException">The graph returned a neighbor outside [0, NodeCount).</exception>
     /// <exception cref="ArgumentOutOfRangeException">A source is outside [0, NodeCount).</exception>
     /// <exception cref="OverflowException">A path length overflowed <typeparamref name="TWeight"/>.</exception>
@@ -191,10 +189,8 @@ public static class ShortestPaths
                 }
 
                 reached++;
-                int count = CheckCount(graph.GetEdges(node, edges), maxDegree);
-                for (int i = 0; i < count; i++)
+                foreach (Edge<TWeight> edge in graph.GetEdges(node, edges))
                 {
-                    Edge<TWeight> edge = edges[i];
                     int target = edge.Target;
                     TWeight next = Relax(distance, edge.Weight);
                     if (next < distances[target])
@@ -232,7 +228,7 @@ public static class ShortestPaths
     /// <param name="predecessors">Optionally receives each node's predecessor; empty or at least <c>NodeCount</c> long.</param>
     /// <returns>The number of nodes reached, sources included.</returns>
     /// <exception cref="ArgumentException">A span is too short, or the graph reported a weight outside
-    /// [0, <paramref name="maxWeight"/>] or an invalid degree.</exception>
+    /// [0, <paramref name="maxWeight"/>] or a negative <c>MaxDegree</c>.</exception>
     /// <exception cref="IndexOutOfRangeException">The graph returned a neighbor outside [0, NodeCount).</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxWeight"/> is negative or
     /// <see cref="int.MaxValue"/>, or a source is outside [0, NodeCount).</exception>
@@ -254,7 +250,7 @@ public static class ShortestPaths
     /// <param name="predecessors">Optionally receives each node's predecessor; empty or at least <c>NodeCount</c> long.</param>
     /// <returns>The number of nodes reached, sources included.</returns>
     /// <exception cref="ArgumentException">A span is too short, or the graph reported a weight outside
-    /// [0, <paramref name="maxWeight"/>] or an invalid degree.</exception>
+    /// [0, <paramref name="maxWeight"/>] or a negative <c>MaxDegree</c>.</exception>
     /// <exception cref="IndexOutOfRangeException">The graph returned a neighbor outside [0, NodeCount).</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxWeight"/> is negative or
     /// <see cref="int.MaxValue"/>, a source is outside [0, NodeCount), or a start distance is negative.</exception>
@@ -347,10 +343,8 @@ public static class ShortestPaths
                     int node = head[bucket];
                     Unlink(node, head, next, previous, ref queued);
                     reached++;
-                    int count = CheckCount(graph.GetEdges(node, edges), maxDegree);
-                    for (int i = 0; i < count; i++)
+                    foreach (Edge<int> edge in graph.GetEdges(node, edges))
                     {
-                        Edge<int> edge = edges[i];
                         int target = edge.Target;
                         if ((uint)edge.Weight > (uint)maxWeight)
                         {
@@ -413,7 +407,7 @@ public static class ShortestPaths
     /// <see langword="null"/> if there is no path.</param>
     /// <param name="distance">The length of the path, or <c>MaxValue</c> if there is none.</param>
     /// <returns><see langword="true"/> if <paramref name="target"/> is reachable.</returns>
-    /// <exception cref="ArgumentException">The graph reported a negative or NaN weight or an invalid degree.</exception>
+    /// <exception cref="ArgumentException">The graph reported a negative or NaN weight or a negative <c>MaxDegree</c>.</exception>
     /// <exception cref="IndexOutOfRangeException">The graph returned a neighbor outside [0, NodeCount).</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="source"/> or <paramref name="target"/> is
     /// outside [0, NodeCount).</exception>
@@ -458,10 +452,8 @@ public static class ShortestPaths
                     return true;
                 }
 
-                int count = CheckCount(graph.GetEdges(node, edges), maxDegree);
-                for (int i = 0; i < count; i++)
+                foreach (Edge<TWeight> edge in graph.GetEdges(node, edges))
                 {
-                    Edge<TWeight> edge = edges[i];
                     int to = edge.Target;
                     TWeight next = Relax(known, edge.Weight);
                     TWeight previous = best[to];
@@ -506,7 +498,7 @@ public static class ShortestPaths
     /// <see langword="null"/> if there is no path.</param>
     /// <param name="distance">The length of the path, or <c>MaxValue</c> if there is none.</param>
     /// <returns><see langword="true"/> if <paramref name="target"/> is reachable.</returns>
-    /// <exception cref="ArgumentException">The graph reported a negative or NaN weight or an invalid degree.</exception>
+    /// <exception cref="ArgumentException">The graph reported a negative or NaN weight or a negative <c>MaxDegree</c>.</exception>
     /// <exception cref="IndexOutOfRangeException">The graph returned a neighbor outside [0, NodeCount).</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="source"/> or <paramref name="target"/> is
     /// outside [0, NodeCount).</exception>
@@ -669,24 +661,9 @@ public static class ShortestPaths
         }
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int CheckCount(int count, int maxDegree)
-    {
-        if ((uint)count > (uint)maxDegree)
-        {
-            ThrowBadCount(count, maxDegree);
-        }
-
-        return count;
-    }
-
     [DoesNotReturn]
     private static void ThrowSourceOutOfRange(int source, int n, string paramName = SourcesName) =>
         throw new ArgumentOutOfRangeException(paramName, source, $"A source is outside [0, {n}).");
-
-    [DoesNotReturn]
-    private static void ThrowBadCount(int count, int maxDegree, string paramName = GraphName) =>
-        throw new ArgumentException($"The graph returned {count} neighbors, outside [0, MaxDegree = {maxDegree}].", paramName);
 
     [DoesNotReturn]
     private static void ThrowNegativeWeight(string name) =>
