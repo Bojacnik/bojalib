@@ -1,6 +1,7 @@
 // Exercises every public Bojalib type so a Native AOT publish compiles (and trims) all of it, then checks results.
 // Exit code 0 = all checks passed.
 using Bojalib.Collections;
+using Bojalib.Graphs;
 using Bojalib.Probabilistic;
 using Bojalib.Sorting;
 using Bojalib.Text;
@@ -129,6 +130,21 @@ var b = new MinHash<string>();
 a.Add("x");
 b.Add("x");
 Check(MinHash<string>.FromBytes(a.ToBytes()).Similarity(b) == 1, "MinHash");
+
+// Graphs
+var grid = new GridGraph(20, 10, diagonal: true);
+int[] gridDistances = new int[grid.NodeCount];
+int[] gridPrevious = new int[grid.NodeCount];
+ShortestPaths.BreadthFirst(grid, [0], gridDistances, gridPrevious);
+Check(gridDistances[^1] == 19 && ShortestPaths.PathTo(gridPrevious, grid.NodeCount - 1).Length == 20, "ShortestPaths.BreadthFirst");
+ShortestPaths.Dial(grid, 1, [0], gridDistances);
+Check(gridDistances[^1] == 19, "ShortestPaths.Dial");
+var roads = new AdjacencyGraph<double>(3, [(0, 1, 1.5), (1, 2, 2.0), (0, 2, 4.0)], undirected: true);
+double[] roadDistances = new double[3];
+ShortestPaths.Dijkstra(roads, [0], roadDistances);
+Check(roadDistances[2] == 3.5, "ShortestPaths.Dijkstra");
+Check(ShortestPaths.TryFindPath(grid, 0, grid.NodeCount - 1, grid.DistanceTo(grid.NodeCount - 1), out int[]? gridPath, out int gridLength)
+    && gridLength == 19 && gridPath.Length == 20, "ShortestPaths.TryFindPath");
 
 Console.WriteLine(failures == 0 ? "All AOT smoke checks passed." : $"{failures} checks failed.");
 return failures == 0 ? 0 : 1;
