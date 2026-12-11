@@ -40,5 +40,7 @@ command -v dotnet-stryker >/dev/null || dotnet tool install -g dotnet-stryker
 export PATH="$PATH:$HOME/.dotnet/tools"
 export CsCheck_Threads=1
 cd "$work/tests/Bojalib.Tests"
-dotnet stryker --mutate "$mutate" --coverage-analysis "${STRYKER_COVERAGE:-perTestInIsolation}" --concurrency "${STRYKER_CONCURRENCY:-4}" --reporter html --reporter json --reporter progress --output "$output"
+# Stryker 5 accepts coverage-analysis only in the config file, not on the command line.
+printf '{ "stryker-config": { "coverage-analysis": "%s" } }\n' "${STRYKER_COVERAGE:-perTestInIsolation}" > stryker-config.json
+dotnet stryker --mutate "$mutate" --concurrency "${STRYKER_CONCURRENCY:-4}" --reporter html --reporter json --reporter progress --output "$output"
 echo "Report: $output/reports/mutation-report.html"
