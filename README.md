@@ -33,6 +33,8 @@ dotnet add package Bojalib
 | | `DisjointSet`, `DisjointSet<T>` | Union-find |
 | | `LruCache<TKey, TValue>` | Single-threaded, allocation-free LRU cache for hot paths |
 | | `Tree` | Depth-first, breadth-first, post-order and leaf traversals of *your own* node types |
+| `Bojalib.Graphs` | `ShortestPaths` | BFS, Dijkstra, Dial (small integer weights) and A* over *your own* graphs, multi-source, allocation-free |
+| | `GridGraph`, `AdjacencyGraph<TWeight>` | 4/8-connected grids and compact edge-list graphs to run them on |
 | `Bojalib.Text` | `AhoCorasick<TValue>` | Find every occurrence of many patterns in one pass |
 | `Bojalib.Probabilistic` | `BloomFilter<T>` | Set membership for a growing set (SIMD split-block) |
 | | `BinaryFuseFilter<T>` | Set membership for a fixed set: ~30% smaller than Bloom |
@@ -142,6 +144,48 @@ instead of a few bytes.
 `Trie` trades memory for speed: with its hash index for exact lookups, it uses 3–5× the memory of a
 `Dictionary<string, TValue>` with the same keys (1M keys: 160–180 MB vs 37 MB, key strings excluded).
 
+## Graphs
+
+The searches run on anything that implements `IGraph` (`GetNeighbors`) or `IWeightedGraph<TWeight>` (`GetEdges`):
+game boards, grids with terrain, state spaces, or a stored `AdjacencyGraph`. Both methods get a buffer of `MaxDegree`
+elements and return a span: the part of the buffer they filled, or the graph's own storage when it already holds the
+edges (as `AdjacencyGraph` does), which saves a copy. Results go into spans you pass in, so repeated searches
+allocate nothing.
+
+```csharp
+var map = new GridGraph(width: 64, height: 64, diagonal: true);
+int[] distances = new int[map.NodeCount], previous = new int[map.NodeCount];
+
+ShortestPaths.BreadthFirst(map, [map.IndexOf(0, 0)], distances, previous);   // fewest steps from a cell
+int[] route = ShortestPaths.PathTo(previous, map.IndexOf(40, 12));
+
+// Walls and terrain: wrap the grid in your own graph. A ref struct can hold the cost map as a span.
+readonly ref struct Terrain(GridGraph grid, ReadOnlySpan<int> cost) : IWeightedGraph<int>
+{
+    private readonly ReadOnlySpan<int> _cost = cost;
+    public int NodeCount => grid.NodeCount;
+    public int MaxDegree => grid.MaxDegree;
+    public ReadOnlySpan<Edge<int>> GetEdges(int node, Span<Edge<int>> buffer)
+    {
+        int written = 0;
+        foreach (int next in grid.GetNeighbors(node, stackalloc int[8]))
+            if (_cost[next] > 0) buffer[written++] = new(next, _cost[next]);   // 0 = wall
+        return buffer[..written];
+    }
+}
+
+var terrain = new Terrain(map, cost);
+ShortestPaths.Dial(terrain, maxWeight: 9, exits, distances);                  // distance field to the nearest exit
+ShortestPaths.Dijkstra(terrain, [(baseA, 0), (baseB, 5)], distances);       // sources with different start costs
+ShortestPaths.TryFindPath(terrain, start, goal, map.DistanceTo(goal), out int[]? path, out int length);   // A*
+
+var roads = new AdjacencyGraph<double>(cities, [(0, 1, 12.5), (1, 2, 3.0)], undirected: true);
+ShortestPaths.Dijkstra(roads, [0], kilometres);
+```
+
+Unreachable nodes get the weight type's `MaxValue`. Weights must not be negative; `Dial` takes integer weights up
+to a bound you give and is the fastest choice when that bound is small.
+
 ## Text
 
 ```csharp
@@ -226,6 +270,37 @@ hardware has not been measured yet.
 Aho-Corasick costs about 3.5 ns per char of text whatever the number of patterns. A vectorized `IndexOf` is faster
 for a handful of patterns; somewhere between 10 and 100 patterns the automaton takes over, and at 1,000 it is 13×
 faster. None of them allocate.
+
+**Shortest paths on an 8-connected grid** where entering a cell costs 1–9 and 20% of cells are walls
+(`GraphBenchmarks`, i5-10400F, .NET 10; ±1% within a run, but repeated runs differ by up to 8%). The baseline is the Dijkstra you would write with .NET's
+`PriorityQueue<int, int>`, reading the grid directly.
+
+| | 11×11 board | 1000×1000 map | Allocated |
+|---|---:|---:|---:|
+| `PriorityQueue` Dijkstra, grid read directly | 3.0 µs | 92 ms | 624 B / 64 KB |
+| `PriorityQueue` Dijkstra, through `IWeightedGraph` | 3.7 µs (1.23) | 96 ms (1.04) | 624 B / 64 KB |
+| `ShortestPaths.Dijkstra` | 3.8 µs (1.24) | 98 ms (1.07) | 0 |
+| `ShortestPaths.Dial` (weights ≤ 9) | 3.6 µs (1.19) | 65 ms (0.71) | 0 |
+| `ShortestPaths.TryFindPath` (A*), corner to corner | 3.3 µs (1.09) | 111 ms (1.21) | path only |
+| `ShortestPaths.BreadthFirst` (costs ignored) | 2.1 µs (0.68) | 17 ms (0.19) | 0 |
+
+`Dijkstra` is as fast as the textbook version over the same graph interface (within 1–3%: the checks for negative
+weights and overflow) and allocates nothing. Reading neighbors through `GetEdges` costs 4–23% compared with
+inlining the grid into the search. With small integer weights `Dial` is 1.5× faster than `Dijkstra` on the large map. A* pays off
+only when its heuristic is close to the real cost: here a step costs 5 on average but the grid distance estimates 1,
+and the target is the far corner, so it explores almost everything and only adds overhead.
+
+**Shortest paths over a stored `AdjacencyGraph`**: 1M nodes, each with 4 or 16 edges to nodes within ±512 (like a
+road network numbered along the map), weights 1–9 (`AdjacencyGraphBenchmarks`). None of them allocate.
+
+| | 4 edges per node | 16 edges per node |
+|---|---:|---:|
+| `ShortestPaths.Dijkstra`, `int` weights | 94 ms | 191 ms |
+| `ShortestPaths.Dijkstra`, `double` weights | 112 ms | 221 ms |
+| `ShortestPaths.Dial` (weights ≤ 9) | 45 ms | 96 ms |
+
+`AdjacencyGraph.GetEdges` returns its stored edges instead of copying them into the buffer. Over three alternating
+runs each, that made these searches 6–15% faster than copying.
 
 **`Trie<int>` vs `Dictionary<string, int>`, 10,000 random keys.** Exact lookups are at parity: 176 µs vs 175 µs for
 10K lookups, through an internal hash index. A prefix search takes 0.14 µs vs 21.6 µs for scanning the dictionary.

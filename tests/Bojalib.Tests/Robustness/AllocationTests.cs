@@ -1,4 +1,5 @@
 using Bojalib.Collections;
+using Bojalib.Graphs;
 using Bojalib.Probabilistic;
 using Bojalib.Sorting;
 using Bojalib.Text;
@@ -219,5 +220,23 @@ public class AllocationTests
             foreach (AhoCorasick<string>.Match _ in keywords.EnumerateMatches(log)) { }
             _ = keywords.CountMatches(log);
         });
+    }
+
+    [Test]
+    public void GraphSearches()
+    {
+        var grid = new GridGraph(64, 64, diagonal: true);
+        var graph = new AdjacencyGraph<double>(4, [(0, 1, 0.5), (1, 2, 0.25), (0, 3, 2)]);
+        int[] distances = new int[grid.NodeCount];
+        int[] predecessors = new int[grid.NodeCount];
+        double[] weighted = new double[4];
+        int[] sources = [0, 4000];
+        (int, int)[] starts = [(0, 3), (4000, 0)];
+
+        ShouldNotAllocate("ShortestPaths.BreadthFirst", () => ShortestPaths.BreadthFirst(grid, sources, distances, predecessors));
+        ShouldNotAllocate("ShortestPaths.Dijkstra", () => ShortestPaths.Dijkstra(grid, starts, distances, predecessors));
+        ShouldNotAllocate("ShortestPaths.Dial (plain sources)", () => ShortestPaths.Dial(grid, 1, sources, distances));
+        ShouldNotAllocate("ShortestPaths.Dijkstra (double)", () => ShortestPaths.Dijkstra(graph, [0], weighted));
+        ShouldNotAllocate("ShortestPaths.Dial", () => ShortestPaths.Dial(grid, 1, starts, distances, predecessors));
     }
 }
